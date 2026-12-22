@@ -1,5 +1,5 @@
 // Saves the whole app on the device, so it opens with no connection.
-const CACHE = 'ambient-wpad-497648742f';
+const CACHE = 'ambient-wpad-38056eeb0b';
 const FILES = ['./', 'manifest.webmanifest', 'figtree.woff2', 'marcellus.woff2', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {

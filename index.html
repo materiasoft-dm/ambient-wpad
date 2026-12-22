@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Ambient WPad</title>
-<meta name="claude:search" content="Ambient worship pad player. Tap one of twelve keys in a stained-glass rose window and a soft synth pad plays continuously, crossfading when the key changes. Has open, major and minor chords, eight ambient types (warm pad, strings, organ, choir, airy, glass, synth, deep), a stop timer, pedal support, and sliders for volume, brightness, low end, shimmer and fade. Also known as a drone, pad or worship pads app.">
+<meta name="claude:search" content="Ambient worship pad player. Tap one of twelve keys in a stained-glass rose window and a soft synth pad plays continuously, crossfading when the key changes. Has open, major and minor chords, eight ambient types (warm pad, strings, organ, choir, airy, glass, synth, deep), a microphone BPM detector with tap tempo, a stop timer, pedal support, and sliders for volume, brightness, low end, shimmer and fade. Also known as a drone, pad or worship pads app.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#1d0b13">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -53,6 +53,12 @@ details summary{font-weight:600;cursor:pointer;min-height:44px;display:flex;alig
 summary::after{content:'+';font-size:22px;color:var(--soft)}[open] summary::after{content:'−'}
 summary::-webkit-details-marker{display:none}
 details small{margin:0 0 12px}
+#tempo{display:grid;grid-template-columns:minmax(0,1fr) repeat(2,52px);gap:8px;align-items:center;margin-top:4px}
+#tempo output{font:400 40px/1.1 Marcellus,Georgia,serif}#tempo output i{font:400 16px Figtree,system-ui,sans-serif;color:var(--soft)}
+#tempo button,#hear button{min-height:48px;border:0;border-radius:12px;background:var(--bg);color:var(--ink);font:inherit;font-weight:600;cursor:pointer;touch-action:manipulation}
+#tempo button:disabled{opacity:.4;cursor:default}
+#hear{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+#hear #listen{background:var(--lit);color:#2a0f16}#tap:active{background:var(--line)}
 #binds{display:grid;gap:8px}
 #binds button{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:48px;padding:0 14px;border:0;border-radius:12px;background:var(--bg);color:var(--ink);font:inherit;cursor:pointer}
 #binds span{color:var(--lit);font-weight:600}
@@ -79,6 +85,10 @@ button:focus-visible,summary:focus-visible{outline:2px solid #fff;outline-offset
 <div id="sl-main"></div>
 <fieldset><legend>Chord</legend><div class="seg" id="chord"></div>
 <small>Open leaves out the third, so it sits under both major and minor songs.</small></fieldset>
+<fieldset><legend>Song tempo</legend>
+<div id="tempo"><output id="bpm">– <i>BPM</i></output><button type="button" id="half" aria-label="Half the tempo" disabled>½×</button><button type="button" id="twice" aria-label="Double the tempo" disabled>2×</button></div>
+<div id="hear"><button type="button" id="listen">Listen</button><button type="button" id="tap">Tap the beat</button></div>
+<small id="heard" role="status">Listen uses the microphone to find the BPM of music playing nearby.</small></fieldset>
 <fieldset><legend>Stop after</legend><div class="seg" id="timer"></div></fieldset>
 <div id="sl-tone"></div>
 <details><summary>Pedal</summary>
@@ -174,15 +184,17 @@ function swap(E){const old=E.pads.pop();if(old)endPad(E,old);E.pads.push(startPa
 function arm(E){const g=E.cut.gain,t=E.c.currentTime,m=TIMES[S.timer];
  g.cancelScheduledValues(t);g.setTargetAtTime(1,t,.1);E.end=m?t+m*60:0;
  if(m)g.setTargetAtTime(0,E.end,S.fade/3)}
-window.wpad={S,TIMES,arm,engine,swap,KEYS,CHORDS,SOUNDS,rootMidi,hz};
+window.wpad={get audio(){return E&&E.c.state},S,TIMES,arm,engine,swap,KEYS,CHORDS,SOUNDS,rootMidi,hz};
 
 /* ---------- Transport ---------- */
-let E=null,on=false,sleep=0,blocked=false;
+let E=null,on=false,sleep=0,blocked=false,mic=null,hush=false; // hush: the pad waits while the mic listens
 const live=()=>E&&E.c.state==='running';
+// iPhone: 'playback' ignores the silent switch and keeps going when locked, but it blocks the microphone
+const session=t=>{try{navigator.audioSession.type=t}catch{}};
 function build(){
- try{navigator.audioSession.type='playback'}catch{} // iPhone: ignore the silent switch, keep going when locked
+ session('playback');
  const c=new(window.AudioContext||window.webkitAudioContext)({latencyHint:'playback'});
- E=engine(c);c.onstatechange=()=>{if(E&&E.c===c){blocked=on&&!live();draw()}}}
+ E=engine(c);c.onstatechange=()=>{if(E&&E.c===c){blocked=on&&!hush&&!live();draw()}}}
 async function wake(){
  if(!E)build();
  if(live())return;
@@ -193,14 +205,112 @@ async function wake(){
 function play(){clearTimeout(sleep);const was=on;on=true;blocked=false;if(!E)build();if(!was||!E.pads.length){swap(E);arm(E)}wake();draw()}
 function stop(){if(!on)return;on=false;blocked=false;const p=E.pads.pop();if(p)endPad(E,p);
  const e=E;sleep=setTimeout(()=>{if(!on)e.c.suspend()},S.fade*2700+6000);draw()}
-function toggle(){on&&!blocked?stop():play()}
+function toggle(){endMic();on&&!blocked?stop():play()}
 function pick(k,tap){
+ endMic();
  if(tap&&on&&!blocked&&k===S.key)return stop();
  const ch=k!==S.key;S.key=k;save();if(on&&ch)swap(E);if(!on||blocked)play();draw()}
 const left=()=>on&&E.end?Math.max(0,E.end-E.c.currentTime):0;
 setInterval(()=>{if(on&&E.end){if(!left())stop();else say()}},1000);
-document.addEventListener('visibilitychange',()=>{if(on&&!document.hidden&&!live())wake().then(()=>{blocked=on&&!live();draw()})});
-if('mediaSession'in navigator)for(const[a,f]of[['play',play],['pause',stop],['stop',stop]])try{navigator.mediaSession.setActionHandler(a,f)}catch{}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)endMic();else if(on&&!live())wake().then(()=>{blocked=on&&!live();draw()})});
+if('mediaSession'in navigator)for(const[a,f]of[['play',()=>{endMic();play()}],['pause',()=>{endMic();stop()}],['stop',()=>{endMic();stop()}]])try{navigator.mediaSession.setActionHandler(a,f)}catch{}
+
+/* ---------- Tempo ---------- */
+// Finds the BPM of mono samples: marks where the sound suddenly gets louder in each pitch band,
+// then looks for the beat spacing that lines up best with itself over several beats.
+function tempo(x,sr){
+ const N=1024,hop=256,B=24,fps=sr/hop,n=Math.floor((x.length-N)/hop);
+ if(n<fps*4)return null;
+ const win=Float32Array.from({length:N},(_,i)=>.5-.5*Math.cos(2*Math.PI*i/N));
+ const edge=Array.from({length:B+1},(_,i)=>Math.round(2*(N/2/2)**(i/B)));
+ const bands=new Float32Array(n*B),re=new Float32Array(N),im=new Float32Array(N);let top=0;
+ for(let t=0;t<n;t++){
+  for(let i=0;i<N;i++){re[i]=x[t*hop+i]*win[i];im[i]=0}
+  fft(re,im);
+  for(let b=0;b<B;b++){let s=0;const a=edge[b],z=Math.max(a+1,edge[b+1]);
+   for(let k=a;k<z;k++)s+=Math.hypot(re[k],im[k]);
+   bands[t*B+b]=s/=z-a;if(s>top)top=s}}
+ if(top<.02)return{bpm:0,sure:0,quiet:true};
+ const on=new Float32Array(n);
+ for(let t=2;t<n;t++)for(let b=0;b<B;b++){
+  const d=Math.log1p(200*bands[t*B+b]/top)-Math.log1p(200*bands[(t-2)*B+b]/top);if(d>0)on[t]+=d}
+ // keep only what rises above the local average
+ const w=Math.round(fps*.4),sum=new Float64Array(n+1),e=new Float32Array(n);
+ for(let t=0;t<n;t++)sum[t+1]=sum[t]+on[t];
+ for(let t=0;t<n;t++){const a=Math.max(0,t-w),z=Math.min(n,t+w);e[t]=Math.max(0,on[t]-(sum[z]-sum[a])/(z-a))}
+ let mean=0;for(const v of e)mean+=v/n;for(let t=0;t<n;t++)e[t]-=mean;
+ const max=Math.min(n-2,Math.ceil(fps*60/50*4)+2),ac=new Float32Array(max+1);
+ for(let l=0;l<=max;l++){let s=0;for(let t=l;t<n;t++)s+=e[t]*e[t-l];ac[l]=s/(n-l)}
+ const z=ac[0]||1,at=l=>{let i=Math.floor(l),f=l-i;return i<max?(ac[i]*(1-f)+ac[i+1]*f)/z:0};
+ let best=0,bpm=0,sure=0;
+ for(let b=50;b<=200;b+=.25){const L=fps*60/b;let s=0,q=0;
+  for(let k=1;k<=4;k++)if(L*k<max&&L*k<n*.7){s+=at(L*k);q++}
+  s/=q||1;const v=s*Math.exp(-.5*(Math.log2(b/105)/.75)**2);
+  if(v>best){best=v;bpm=b;sure=s}}
+ if(!bpm)return{bpm:0,sure:0};
+ // fine tuning: the whole recording has to stay in step with the beat
+ let top2=-1,fine=bpm;
+ for(let b=bpm*.97;b<=bpm*1.03;b+=.05){let v=0;
+  for(const h of[1,2,4]){let c=0,s=0;const k=2*Math.PI*h*b/60/fps;for(let t=0;t<n;t++){c+=e[t]*Math.cos(k*t);s+=e[t]*Math.sin(k*t)}v+=Math.hypot(c,s)}
+  if(v>top2){top2=v;fine=b}}
+ return{bpm:fine,sure}}
+function fft(re,im){const N=re.length;
+ for(let i=1,j=0;i<N;i++){let b=N>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){[re[i],re[j]]=[re[j],re[i]];[im[i],im[j]]=[im[j],im[i]]}}
+ for(let s=2;s<=N;s<<=1){const h=s>>1,a=-2*Math.PI/s;for(let k=0;k<h;k++){const c=Math.cos(a*k),d=Math.sin(a*k);
+  for(let i=k;i<N;i+=s){const r=re[i+h]*c-im[i+h]*d,m=re[i+h]*d+im[i+h]*c;re[i+h]=re[i]-r;im[i+h]=im[i]-m;re[i]+=r;im[i]+=m}}}}
+
+let bpm=0,taps=[];
+const note=t=>$('heard').textContent=t;
+function setBpm(v){bpm=v;$('bpm').firstChild.data=v?Math.round(v)+' ':'– ';$('half').disabled=!(v>=60);$('twice').disabled=!v||v>150}
+function endMic(){
+ if(!mic)return;
+ const m=mic;mic=null;clearInterval(m.tick);m.node&&(m.node.onaudioprocess=null);m.stream?.getTracks().forEach(t=>t.stop());m.c.close().catch(()=>{});
+ $('listen').textContent='Listen';note('Stopped listening.');session('playback');
+ if(hush){hush=false;apply(E,.3);if(on)wake().then(()=>{blocked=on&&!live();draw()})}
+ draw()}
+async function listen(){
+ if(mic)return endMic();
+ if(!navigator.mediaDevices?.getUserMedia)return note('The microphone is not available here. Tap the beat instead.');
+ const m=mic={c:new(window.AudioContext||window.webkitAudioContext)(),parts:[],len:0,seen:[]};
+ $('listen').textContent='Cancel';note('Waiting for the microphone…');session('play-and-record');
+ m.c.resume().catch(()=>{});
+ try{m.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}
+ catch(e){if(mic!==m)return;endMic();
+  return note(e.name==='NotAllowedError'?'Microphone access is off. Allow it for this app in your device settings, or tap the beat instead.':'The microphone is not available here. Tap the beat instead.')}
+ if(mic!==m)return m.stream.getTracks().forEach(t=>t.stop());
+ if(on&&live()){ // the pad would drown out the song
+  hush=true;draw();const c=E.c;E.master.gain.setTargetAtTime(0,c.currentTime,.06);setTimeout(()=>{if(hush)c.suspend()},350)}
+ const step=Math.max(1,Math.round(m.c.sampleRate/22050)),sr=m.c.sampleRate/step;
+ const src=m.c.createMediaStreamSource(m.stream);m.node=m.c.createScriptProcessor(4096,1,1);
+ let skip=hush?.6*m.c.sampleRate:0;
+ m.node.onaudioprocess=e=>{const d=e.inputBuffer.getChannelData(0);if((skip-=d.length)>0)return;
+  const o=new Float32Array(Math.floor(d.length/step));
+  for(let i=0;i<o.length;i++){let s=0;for(let j=0;j<step;j++)s+=d[i*step+j];o[i]=s/step}
+  m.parts.push(o);m.len+=o.length};
+ src.connect(m.node).connect(m.c.destination);
+ const began=Date.now();note('Listening… hold the phone near the music.');
+ m.tick=setInterval(()=>{
+  const sec=m.len/sr;
+  if(sec<1&&Date.now()-began>5000){endMic();return note('No sound is coming from the microphone. Try again, or tap the beat.')}
+  if(sec<6)return;
+  let x=new Float32Array(m.len),i=0;for(const p of m.parts){x.set(p,i);i+=p.length}
+  x=x.subarray(Math.max(0,m.len-Math.round(14*sr)));
+  const r=tempo(x,sr);if(!r)return;
+  m.seen.push(r.sure>.18?r.bpm:0);if(r.sure>.18)setBpm(r.bpm);
+  const l=m.seen.slice(-3),steady=l.length===3&&l.every(b=>b&&Math.abs(b-r.bpm)<1.5);
+  if(steady&&sec>=9){endMic();setBpm(r.bpm);note('Got it. If it feels twice too fast or slow, use ½× or 2×.')}
+  else if(sec>=20){endMic();if(r.sure>.18){setBpm(r.bpm);note('This is a best guess, because the beat was not steady.')}
+   else{setBpm(0);note(r.quiet?'Too quiet to hear a beat. Move closer to the music and try again.':'No steady beat found. Try a part with drums, or tap the beat.')}}
+ },1000)}
+function tapBeat(t){
+ endMic();if(taps.length&&t-taps[taps.length-1]>2000)taps=[];
+ taps.push(t);taps=taps.slice(-9);
+ if(taps.length<4)return note('Keep tapping…');
+ setBpm(Math.min(240,60000*(taps.length-1)/(taps[taps.length-1]-taps[0])));note('Tapped tempo. Keep going to refine it.')}
+$('listen').addEventListener('click',listen);
+$('tap').addEventListener('pointerdown',e=>tapBeat(e.timeStamp));
+$('tap').addEventListener('click',e=>{if(!e.detail)tapBeat(e.timeStamp)});
+$('half').addEventListener('click',()=>setBpm(bpm/2));$('twice').addEventListener('click',()=>setBpm(bpm*2));
 
 /* ---------- Screen ---------- */
 const petal='M-16,-66 L-41,-150 C-48,-180 -22,-199 0,-199 C22,-199 48,-180 41,-150 L16,-66 Q0,-60 -16,-66Z';
@@ -238,10 +348,10 @@ document.addEventListener('keydown',e=>{
 const full=()=>KEYS[S.key]+(S.chord==='Open'?'':' '+S.chord.toLowerCase());
 const text=(id,v)=>{if($(id).textContent!==v)$(id).textContent=v};
 function say(){const l=Math.ceil(left());
- text('status',blocked?'Paused by your device. Tap play to resume.':on?`Playing ${full()}, ${S.sound}`:E?'Stopped':'Tap a key to begin');
- text('count',l&&!blocked?`, stops in ${Math.floor(l/60)}:${String(l%60).padStart(2,'0')}`:'')}
+ text('status',hush&&on?'Pad paused while listening':blocked?'Paused by your device. Tap play to resume.':on?`Playing ${full()}, ${S.sound}`:E?'Stopped':'Tap a key to begin');
+ text('count',l&&!blocked&&!hush?`, stops in ${Math.floor(l/60)}:${String(l%60).padStart(2,'0')}`:'')}
 function draw(){
- const act=on&&!blocked,name=full();
+ const act=on&&!blocked&&!hush,name=full();
  $('rose').classList.toggle('playing',act);
  document.querySelectorAll('.key').forEach((g,i)=>{const x=act&&i===S.key;g.classList.toggle('on',x);g.setAttribute('aria-pressed',x)});
  $('hubkey').textContent=KEYS[S.key];$('hub').setAttribute('aria-label',act?'Stop':'Play');
