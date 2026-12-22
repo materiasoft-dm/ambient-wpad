@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ambient WPad</title>
+<meta name="claude:search" content="Ambient worship pad player. Tap one of twelve keys in a stained-glass rose window and a soft synth pad plays continuously, crossfading when the key changes. Has open, major and minor chords, eight ambient types (warm pad, strings, organ, choir, airy, glass, synth, deep), a stop timer, pedal support, and sliders for volume, brightness, low end, shimmer and fade. Also known as a drone, pad or worship pads app.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1d0b13">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ambient WPad">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+@font-face{font-family:Figtree;font-weight:400 600;src:url(figtree.woff2) format('woff2')}
+@font-face{font-family:Marcellus;src:url(marcellus.woff2) format('woff2')}
+:root{color-scheme:dark;--bg:#1d0b13;--panel:#2b121d;--line:#5c3444;--ink:#fbeee6;--soft:#d3b3b4;--lit:#ffd9a0}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1120px;margin:auto;padding:calc(20px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(36px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
+h1{font:400 32px/1.05 Marcellus,Georgia,serif;margin:0 0 4px;text-align:center}
+#count{font-variant-numeric:tabular-nums}
+#line{margin:0 0 8px;text-align:center;color:var(--soft);min-height:1.5em}
+svg{display:block;width:100%;max-width:min(560px,76vh);margin:auto;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+svg [role=button]{cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent}
+svg text{font-family:Marcellus,Georgia,serif;fill:var(--ink);text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.glass{opacity:.62;transition:opacity 1.2s}
+.shine{opacity:0;transition:opacity 1.2s}
+.key:hover .glass{opacity:.8}
+.key.on text{paint-order:stroke;stroke:#1d0b13;stroke-width:5px;stroke-linejoin:round}
+.key.on .glass{opacity:1}
+.key.on .shine{opacity:.85}
+.playing .key.on .shine{animation:breathe 7s ease-in-out infinite}
+@keyframes breathe{50%{opacity:.4}}
+.edge{fill:none;stroke:#0d0408;stroke-width:5}
+[role=button]:focus-visible .edge,#hub:focus-visible circle{stroke:#fff;stroke-width:4}
+section{background:var(--panel);border-radius:20px;padding:20px;display:grid;gap:20px;align-content:start}
+fieldset{border:0;margin:0;padding:0}
+legend,label span{font-weight:600;padding:0}
+.seg{display:flex;margin-top:8px;background:var(--bg);border-radius:12px;padding:4px}
+.four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.seg label{flex:1;position:relative;text-align:center}
+.seg input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.seg b{display:grid;place-items:center;height:44px;border-radius:9px;font-weight:600;color:var(--soft)}
+.seg :checked+b{background:var(--lit);color:#2a0f16}
+.seg :focus-visible+b{outline:2px solid #fff;outline-offset:2px}
+small{display:block;font-size:14px;color:var(--soft);margin-top:8px}
+.row{display:grid;grid-template-columns:6.2em minmax(0,1fr) 3.2em;align-items:center;gap:10px}
+.row output{text-align:right;color:var(--soft);font-variant-numeric:tabular-nums}
+.row input{width:100%;height:44px;margin:0;accent-color:var(--lit)}
+details summary{font-weight:600;cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between}
+summary::after{content:'+';font-size:22px;color:var(--soft)}[open] summary::after{content:'−'}
+summary::-webkit-details-marker{display:none}
+details small{margin:0 0 12px}
+#binds{display:grid;gap:8px}
+#binds button{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:48px;padding:0 14px;border:0;border-radius:12px;background:var(--bg);color:var(--ink);font:inherit;cursor:pointer}
+#binds span{color:var(--lit);font-weight:600}
+button:focus-visible,summary:focus-visible{outline:2px solid #fff;outline-offset:2px}
+@media(min-width:860px){main{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:center;min-height:100vh;gap:36px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<main>
+<div>
+<h1>Ambient WPad</h1>
+<p id="line"><span id="status" role="status">Tap a key to begin</span><span id="count"></span></p>
+<svg id="rose" viewBox="-215 -215 430 430" role="group" aria-label="Choose a key">
+<defs><radialGradient id="sun" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="165"><stop offset=".25" stop-color="#fff3d6"/><stop offset="1" stop-color="#fff3d6" stop-opacity="0"/></radialGradient></defs>
+<circle r="212" fill="#4a2632"/><circle r="205" fill="#0d0408"/>
+<g id="petals"></g>
+<g id="hub" role="button" tabindex="0" aria-label="Play">
+<circle r="55" fill="#fbeee6" stroke="#0d0408" stroke-width="5"/>
+<text id="hubkey" y="-13" style="font-size:36px;fill:#3a0f1c">C</text>
+<path id="icon" fill="#3a0f1c"/></g>
+</svg>
+</div>
+<section aria-label="Sound settings">
+<fieldset><legend>Ambient type</legend><div class="seg four" id="sound"></div></fieldset>
+<div id="sl-main"></div>
+<fieldset><legend>Chord</legend><div class="seg" id="chord"></div>
+<small>Open leaves out the third, so it sits under both major and minor songs.</small></fieldset>
+<fieldset><legend>Stop after</legend><div class="seg" id="timer"></div></fieldset>
+<div id="sl-tone"></div>
+<details><summary>Pedal</summary>
+<small>Works with Bluetooth page-turner pedals and keyboards. Pair it with your device, tap an action below, then press the pedal you want for it.</small>
+<div id="binds"></div></details>
+<small id="offline" style="margin:0" role="status"></small>
+</section>
+</main>
+<script>
+{
+const $=i=>document.getElementById(i);
+const KEYS=['C','D♭','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
+const GLASS=['#e0364a','#e8622f','#f0a02c','#e9c94a','#7fb8a4','#2f9fa8','#2b7fd0','#3a55d6','#6f58cf','#a14cc0','#cf4596','#d93a6c'];
+// Semitones above the root. The outer notes carry the pad; the third is quieter so it never dominates.
+const CHORDS={Open:[[0,1],[7,.7],[12,.7],[19,.34],[24,.22]],
+ Major:[[0,1],[7,.7],[12,.65],[16,.4],[19,.3],[24,.2]],
+ Minor:[[0,1],[7,.7],[12,.65],[15,.4],[19,.3],[24,.2]]};
+// wave: oscillator or a harmonic recipe in WAVES; det: detune spread in cents; cut: filter opening;
+// vib: vibrato in cents; vowel: formant peaks [Hz, level] that make the choir sing "ah"
+const SOUNDS={Warm:{wave:'sawtooth',det:6,cut:.55,gain:1},
+ Strings:{wave:'sawtooth',det:13,cut:1.7,gain:.95,vib:7},
+ Organ:{wave:'organ',det:2,cut:2.2,gain:.68},
+ Choir:{wave:'sawtooth',det:11,cut:3,gain:2.2,vib:13,vowel:[[650,1],[1080,.6],[2650,.22]]},
+ Airy:{wave:'triangle',det:9,cut:1.6,gain:.8},
+ Glass:{wave:'glass',det:4,cut:4,gain:.55},
+ Synth:{wave:'square',det:8,cut:1,gain:.42},
+ Deep:{wave:'triangle',det:5,cut:.5,gain:.75,oct:-12}};
+const WAVES={organ:[0,1,.6,.4,.42,0,.2,0,.22],glass:[0,1,0,0,.3,0,0,0,.12,0,0,0,.05]};
+const SLIDERS=[['vol','Volume',0,100,'%'],['bright','Brightness',0,100,'%'],['low','Low end',0,100,'%'],['shim','Shimmer',0,100,'%'],['fade','Fade',1,12,' s']];
+const S={key:0,chord:'Open',sound:'Warm',vol:80,bright:45,low:50,shim:35,fade:4,timer:'Off',play:' ',up:'ArrowRight',down:'ArrowLeft'};
+const TIMES={Off:0,'5 min':5,'15 min':15,'30 min':30,'1 hr':60};
+try{const o=JSON.parse(localStorage.getItem('wpad')||'{}');
+ for(const k in S)if(typeof o[k]===typeof S[k])S[k]=o[k];
+ if(!KEYS[S.key])S.key=0;if(!CHORDS[S.chord])S.chord='Open';if(!SOUNDS[S.sound])S.sound='Warm';if(!(S.timer in TIMES))S.timer='Off'}catch{}
+const save=()=>{try{localStorage.setItem('wpad',JSON.stringify(S))}catch{}};
+const hz=m=>440*2**((m-69)/12);
+const rootMidi=k=>k<7?48+k:36+k; // G2 up to F sharp 3, so every key sits in a similar range
+
+/* ---------- Sound ---------- */
+function impulse(c,sec=5.5){
+ const n=Math.floor(sec*c.sampleRate),b=c.createBuffer(2,n,c.sampleRate);
+ for(let ch=0;ch<2;ch++){const d=b.getChannelData(ch);let y=0;
+  for(let i=0;i<n;i++){const t=i/n,a=.55*(1-t)**1.5+.04; // the tail darkens as it decays
+   y+=a*(Math.random()*2-1-y);d[i]=y*Math.min(1,i/(.03*c.sampleRate))*Math.exp(-5.5*t)*(1-t)}}
+ return b}
+function engine(c){
+ const G=v=>{const g=c.createGain();g.gain.value=v;return g};
+ const E={c,body:G(1),sub:G(0),shim:G(0),master:G(0),cut:G(1),end:0,pads:[]};
+ const lp=E.lp=c.createBiquadFilter();lp.type='lowpass';lp.Q.value=.3;
+ const lfo=c.createOscillator(),depth=G(350);lfo.frequency.value=.045;lfo.connect(depth).connect(lp.detune);lfo.start();
+ const mix=G(1),hp=c.createBiquadFilter(),rev=c.createConvolver(),wet=G(.9),dry=G(.55);
+ hp.type='highpass';hp.frequency.value=110;rev.buffer=impulse(c);
+ E.body.connect(lp).connect(mix);E.shim.connect(mix);
+ mix.connect(dry);mix.connect(hp).connect(rev).connect(wet);
+ const comp=c.createDynamicsCompressor();comp.threshold.value=-16;comp.ratio.value=3;comp.attack.value=.05;comp.release.value=.6;
+ dry.connect(comp);wet.connect(comp);E.sub.connect(comp);comp.connect(E.master).connect(E.cut).connect(c.destination);
+ E.waves={};for(const w in WAVES)E.waves[w]=c.createPeriodicWave(new Float32Array(WAVES[w].length),new Float32Array(WAVES[w]));
+ apply(E,0);return E}
+function apply(E,tc=.08){
+ const t=E.c.currentTime,set=(p,v)=>tc?p.setTargetAtTime(v,t,tc):(p.value=v);
+ set(E.lp.frequency,260*2**(S.bright/100*4.2)*SOUNDS[S.sound].cut);
+ set(E.sub.gain,(S.low/100)**1.5*.5);set(E.shim.gain,(S.shim/100)**1.5*.5);
+ set(E.master.gain,(S.vol/100)**2*1.5)}
+function startPad(E){
+ const {c}=E,t=c.currentTime,snd=SOUNDS[S.sound],root=rootMidi(S.key),oscs=[],outs=[];
+ const env=bus=>{const g=c.createGain();g.gain.value=0;g.connect(bus);outs.push(g);return g};
+ const osc=(f,type,det,to)=>{const o=c.createOscillator();E.waves[type]?o.setPeriodicWave(E.waves[type]):o.type=type;
+  o.frequency.value=f;o.detune.value=det;o.connect(to);o.start();oscs.push(o);return o};
+ const note=(m,lvl,type,dets,bus,i,vib)=>{
+  const g=c.createGain(),p=c.createStereoPanner(),l=c.createOscillator(),d=c.createGain();
+  g.gain.value=lvl;p.pan.value=(i%2?1:-1)*Math.min(.6,i*.17);
+  // each note swells at its own slow rate, so the pad never audibly repeats
+  l.frequency.value=.031+.0137*i;d.gain.value=lvl*(i?.38:.12);l.connect(d).connect(g.gain);l.start();oscs.push(l);
+  const made=dets.map(x=>osc(hz(m),type,x,g));
+  if(vib){const v=c.createOscillator(),w=c.createGain();v.frequency.value=4.7+.23*i;w.gain.value=vib;v.connect(w);made.forEach(o=>w.connect(o.detune));v.start();oscs.push(v)}
+  g.connect(p).connect(bus)};
+ let to=E.body;
+ if(snd.vowel){to=c.createGain();snd.vowel.forEach(([f,l])=>{const b=c.createBiquadFilter(),g=c.createGain();
+  b.type='bandpass';b.frequency.value=f;b.Q.value=4;g.gain.value=l;to.connect(b).connect(g).connect(E.body)})}
+ const body=env(to),sub=env(E.sub),shim=env(E.shim);
+ CHORDS[S.chord].forEach(([n,l],i)=>note(root+n+(snd.oct||0),l*.085*snd.gain,snd.wave,[-snd.det,0,snd.det*.8],body,i,snd.vib));
+ note(root-12,.42,'sine',[0],sub,0);
+ [[24,.13],[31,.1],[36,.08]].forEach(([n,l],i)=>note(root+n,l,'sine',[-7,7],shim,i+3));
+ const tc=S.fade/3;outs.forEach(g=>g.gain.setTargetAtTime(1,t,tc));
+ return{oscs,outs}}
+function endPad(E,p){
+ const t=E.c.currentTime,tc=S.fade/3;
+ p.outs.forEach(g=>g.gain.setTargetAtTime(0,t,tc));
+ p.oscs.forEach(o=>o.stop(t+tc*8));
+ p.oscs[0].onended=()=>p.outs.forEach(g=>g.disconnect())}
+function swap(E){const old=E.pads.pop();if(old)endPad(E,old);E.pads.push(startPad(E))}
+// The timer runs on the audio clock: the fade-out is scheduled ahead, so it still happens with the screen locked.
+function arm(E){const g=E.cut.gain,t=E.c.currentTime,m=TIMES[S.timer];
+ g.cancelScheduledValues(t);g.setTargetAtTime(1,t,.1);E.end=m?t+m*60:0;
+ if(m)g.setTargetAtTime(0,E.end,S.fade/3)}
+window.wpad={S,TIMES,arm,engine,swap,KEYS,CHORDS,SOUNDS,rootMidi,hz};
+
+/* ---------- Transport ---------- */
+let E=null,on=false,sleep=0,blocked=false;
+const live=()=>E&&E.c.state==='running';
+function build(){
+ try{navigator.audioSession.type='playback'}catch{} // iPhone: ignore the silent switch, keep going when locked
+ const c=new(window.AudioContext||window.webkitAudioContext)({latencyHint:'playback'});
+ E=engine(c);c.onstatechange=()=>{if(E&&E.c===c){blocked=on&&!live();draw()}}}
+async function wake(){
+ if(!E)build();
+ if(live())return;
+ const c=E.c;
+ await Promise.race([c.resume().catch(()=>{}),new Promise(r=>setTimeout(r,900))]);
+ if(on&&!live()&&E.c===c&&document.visibilityState==='visible'){ // iOS can leave a context stuck after an interruption
+  c.close().catch(()=>{});build();E.c.resume().catch(()=>{});swap(E);arm(E)}}
+function play(){clearTimeout(sleep);const was=on;on=true;blocked=false;if(!E)build();if(!was||!E.pads.length){swap(E);arm(E)}wake();draw()}
+function stop(){if(!on)return;on=false;blocked=false;const p=E.pads.pop();if(p)endPad(E,p);
+ const e=E;sleep=setTimeout(()=>{if(!on)e.c.suspend()},S.fade*2700+6000);draw()}
+function toggle(){on&&!blocked?stop():play()}
+function pick(k,tap){
+ if(tap&&on&&!blocked&&k===S.key)return stop();
+ const ch=k!==S.key;S.key=k;save();if(on&&ch)swap(E);if(!on||blocked)play();draw()}
+const left=()=>on&&E.end?Math.max(0,E.end-E.c.currentTime):0;
+setInterval(()=>{if(on&&E.end){if(!left())stop();else say()}},1000);
+document.addEventListener('visibilitychange',()=>{if(on&&!document.hidden&&!live())wake().then(()=>{blocked=on&&!live();draw()})});
+if('mediaSession'in navigator)for(const[a,f]of[['play',play],['pause',stop],['stop',stop]])try{navigator.mediaSession.setActionHandler(a,f)}catch{}
+
+/* ---------- Screen ---------- */
+const petal='M-16,-66 L-41,-150 C-48,-180 -22,-199 0,-199 C22,-199 48,-180 41,-150 L16,-66 Q0,-60 -16,-66Z';
+$('petals').innerHTML=KEYS.map((k,i)=>{const a=i*30,r=a*Math.PI/180;
+ return`<g class="key" role="button" tabindex="0" data-k="${i}" aria-label="Key of ${k.replace('♭',' flat').replace('♯',' sharp')}"><g transform="rotate(${a})">
+<path d="${petal}" fill="#0d0408"/><path class="glass" d="${petal}" fill="${GLASS[i]}"/>
+<path class="glass" d="M-29,-109 L29,-109 L41,-150 C48,-180 22,-199 0,-199 C-22,-199 -48,-180 -41,-150Z" fill="#fff" fill-opacity=".13"/>
+<path class="shine" d="${petal}" fill="url(#sun)"/><path d="M-29,-109 L29,-109" class="edge" style="stroke-width:3"/><path class="edge" d="${petal}"/></g>
+<text x="${Math.sin(r)*150}" y="${-Math.cos(r)*150}" style="font-size:30px">${k}</text></g>`}).join('');
+const seg=(id,o)=>{$(id).innerHTML=Object.keys(o).map(n=>`<label><input type="radio" name="${id}" id="${id}-${n.replace(' ','')}" value="${n}" ${S[id]===n?'checked':''}><b>${n}</b></label>`).join('');
+ $(id).addEventListener('change',e=>{S[id]=e.target.value;save();if(id==='timer'){if(on)arm(E)}else{if(E)apply(E,.8);if(on)swap(E)}draw()})};
+seg('chord',CHORDS);seg('sound',SOUNDS);seg('timer',TIMES);
+const rows=l=>l.map(([k,n,a,b,u])=>`<label class="row"><span>${n}</span><input type="range" id="${k}" min="${a}" max="${b}" value="${S[k]}"><output id="${k}-o">${S[k]}${u}</output></label>`).join('');
+$('sl-main').innerHTML=rows(SLIDERS.slice(0,1));$('sl-tone').innerHTML=rows(SLIDERS.slice(1));
+for(const id of['sl-main','sl-tone'])$(id).addEventListener('input',e=>{const k=e.target.id;S[k]=+e.target.value;$(k+'-o').textContent=S[k]+SLIDERS.find(s=>s[0]===k)[4];save();if(E)apply(E)});
+$('petals').addEventListener('click',e=>{const g=e.target.closest('.key');if(g)pick(+g.dataset.k,true)});
+$('hub').addEventListener('click',toggle);
+// Drop focus after a touch, so the next pedal press reaches the pad and not the last control touched.
+document.addEventListener('pointerup',()=>setTimeout(()=>{if(!learn)document.activeElement?.blur()}));
+const BINDS=[['play','Play or stop'],['up','Next key up'],['down','Next key down']];let learn=null;
+const keyName=k=>k===' '?'Space':k.replace(/([a-z])([A-Z])/g,'$1 $2');
+const binds=()=>{$('binds').querySelectorAll('span').forEach((s,i)=>{const k=BINDS[i][0];s.textContent=learn===k?'Press pedal now':keyName(S[k])})};
+$('binds').innerHTML=BINDS.map(([k,n])=>`<button type="button" id="bind-${k}">${n}<span></span></button>`).join('');
+$('binds').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=b.id.slice(5);learn=learn===k?null:k;binds()});binds();
+document.addEventListener('keydown',e=>{
+ if(learn){if(['Tab','Shift','Control','Alt','Meta'].includes(e.key))return;
+  e.preventDefault();if(e.repeat)return;if(e.key!=='Escape'){const o=BINDS.find(([k])=>S[k]===e.key);if(o)S[o[0]]=S[learn];S[learn]=e.key;save()}
+  learn=null;binds();return}
+ if(e.target.matches('input')||e.metaKey||e.ctrlKey||e.altKey)return;
+ if((e.key===' '||e.key==='Enter')&&e.target.closest('button,summary,[role=button]')){
+  const g=e.target.closest('.key');if(!g&&e.target.id!=='hub')return;
+  e.preventDefault();if(!e.repeat)g?pick(+g.dataset.k,true):toggle();return}
+ const a={[S.play]:toggle,[S.up]:()=>pick((S.key+1)%12),[S.down]:()=>pick((S.key+11)%12)}[e.key];
+ if(a){e.preventDefault();if(!e.repeat)a()}});
+const full=()=>KEYS[S.key]+(S.chord==='Open'?'':' '+S.chord.toLowerCase());
+const text=(id,v)=>{if($(id).textContent!==v)$(id).textContent=v};
+function say(){const l=Math.ceil(left());
+ text('status',blocked?'Paused by your device. Tap play to resume.':on?`Playing ${full()}, ${S.sound}`:E?'Stopped':'Tap a key to begin');
+ text('count',l&&!blocked?`, stops in ${Math.floor(l/60)}:${String(l%60).padStart(2,'0')}`:'')}
+function draw(){
+ const act=on&&!blocked,name=full();
+ $('rose').classList.toggle('playing',act);
+ document.querySelectorAll('.key').forEach((g,i)=>{const x=act&&i===S.key;g.classList.toggle('on',x);g.setAttribute('aria-pressed',x)});
+ $('hubkey').textContent=KEYS[S.key];$('hub').setAttribute('aria-label',act?'Stop':'Play');
+ $('icon').setAttribute('d',act?'M-10,14h20v20h-20z':'M-9,12L13,24L-9,36z');
+ say();
+ if('mediaSession'in navigator)try{navigator.mediaSession.playbackState=act?'playing':'paused';navigator.mediaSession.metadata=new MediaMetadata({title:`${name} pad`,artist:`Ambient WPad, ${S.sound}`})}catch{}}
+draw();
+}
+</script><script>
+if ('serviceWorker' in navigator) {
+  const installed = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  const line = document.getElementById('offline');
+  navigator.serviceWorker.register('sw.js').catch(() => { line.textContent = 'Could not save this app for offline use.'; });
+  navigator.serviceWorker.ready.then(() => {
+    line.textContent = 'Saved on this device, ready to use offline.' +
+      (installed ? '' : ' To keep it on your iPhone, tap Share in Safari, then Add to Home Screen.');
+  });
+}
+</script></body></html>
