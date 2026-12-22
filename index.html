@@ -205,7 +205,7 @@ function endPad(E,p){
  p.oscs[0].onended=()=>p.outs.forEach(g=>g.disconnect())}
 function swap(E){const old=E.pads.pop();if(old)endPad(E,old);E.pads.push(startPad(E))}
 // The timer runs on the audio clock: the fade-out is scheduled ahead, so it still happens with the screen locked.
-function arm(E){const g=E.cut.gain,t=E.c.currentTime,m=TIMES[S.timer];
+function arm(E,m=TIMES[S.timer]){const g=E.cut.gain,t=E.c.currentTime;
  g.cancelScheduledValues(t);g.setTargetAtTime(1,t,.1);E.end=m?t+m*60:0;
  if(m)g.setTargetAtTime(0,E.end,S.fade/3)}
 window.wpad={get audio(){return E&&E.c.state},get E(){return E},get T(){return mic&&mic.T},notes:[],S,TIMES,arm,engine,swap,KEYS,CHORDS,SOUNDS,rootMidi,hz};
@@ -218,14 +218,28 @@ const session=t=>{try{navigator.audioSession.type=t}catch{}};
 function build(){
  session(mic?'play-and-record':'playback');
  const c=new(window.AudioContext||window.webkitAudioContext)({latencyHint:'playback'});
- E=engine(c);c.onstatechange=()=>{if(E&&E.c===c){blocked=on&&!live();draw()}}}
+ E=engine(c);c.onstatechange=()=>{if(E&&E.c===c&&!(mic&&!mic.T)){blocked=on&&!live();draw()}}}
+// Turning the mic on or off makes an iPhone switch its sound hardware, which can leave the old sound engine dead even
+// though it says it is running. So start a new engine and carry the pad, the timer and the beat over to it.
+const switches='audioSession'in navigator;
+function rebuild(){
+ const o=E,t=o.c.currentTime,l=left(),f=S.fade;o.c.onstatechange=null;build();E.c.resume().catch(()=>{});
+ S.fade=1;if(on){swap(E);arm(E,l/60)}S.fade=f;
+ if(grid){grid.at+=E.c.currentTime-t;pos=-1}
+ o.master.gain.setTargetAtTime(0,t,.12);setTimeout(()=>o.c.close().catch(()=>{}),700)}
+async function revive(){ // after the mic closes
+ const e=E,wait=ms=>new Promise(r=>setTimeout(r,ms)),same=()=>on&&!mic&&E===e;
+ await wait(400);if(!same())return;
+ const t=e.c.currentTime;await wait(200);if(!same())return;
+ if(navigator.userActivation?.isActive||!live()||e.c.currentTime===t){rebuild();await wait(700)}
+ blocked=on&&!live();draw()}
 async function wake(){
  if(!E)build();
  if(live())return;
  const c=E.c;
  await Promise.race([c.resume().catch(()=>{}),new Promise(r=>setTimeout(r,900))]);
  if(on&&!live()&&E.c===c&&document.visibilityState==='visible'){ // iOS can leave a context stuck after an interruption
-  endMic();c.close().catch(()=>{});build();E.c.resume().catch(()=>{});swap(E);arm(E)}}
+  endMic();rebuild()}}
 function play(){clearTimeout(sleep);const was=on;on=true;blocked=false;if(!E)build();if(!was||!E.pads.length){swap(E);arm(E);if(!mic)grid=null}wake();draw()}
 function stop(){if(!on)return;endMic();on=false;blocked=false;const p=E.pads.pop();if(p)endPad(E,p);
  const e=E;sleep=setTimeout(()=>{if(!on&&!mic)e.c.suspend()},S.fade*2700+6000);draw()}
@@ -366,22 +380,25 @@ function endMic(){
  if(!mic)return;
  const m=mic;mic=null;clearInterval(m.tick);if(m.node){m.node.port.onmessage=null;m.node.disconnect();m.src.disconnect();E&&E.c===m.c&&E.arp.disconnect(m.node)}
  m.stream?.getTracks().forEach(t=>t.stop());session('playback');
- if(!on&&E)E.c.suspend();showMic();note(m.T?.beat?'':'Stopped listening.');idle()}
+ if(!on&&E)E.c.suspend();if(on&&switches)revive();showMic();note(m.T?.beat?'':'Stopped listening.');idle()}
 const idle=()=>{if(!mic&&!$('heard').textContent)note(S.arp==='Off'?'Listen finds the tempo of music playing nearby.':'Listen makes the arp follow the band. Or tap the beat to set it yourself.')};
 function showMic(){text('listen',!mic?'Listen':following()&&mic.T?.beat?'Hold this tempo':'Cancel');$('match').disabled=!!mic;showBpm()}
 async function openMic(match){
  const m=mic={match};showMic();
  if(!E)build();else session('play-and-record');
- const c=m.c=E.c;clearTimeout(sleep);c.resume().catch(()=>{});note('Waiting for the microphone…');
+ clearTimeout(sleep);E.c.resume().catch(()=>{});note('Waiting for the microphone…');
  const ask=more=>navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,...more}});
- const fail=t=>{if(mic===m){endMic();note(t)}return null};
+ let c;const fail=t=>{if(mic===m){endMic();note(t)}return null};
  try{
-  if(!navigator.mediaDevices||!c.audioWorklet)throw 0;
+  if(!navigator.mediaDevices||!E.c.audioWorklet)throw 0;
   m.stream=await ask();
   // With a headset or speaker connected, the phone may pick the mic on that. Prefer its own: it hears the room, and Bluetooth sounds better.
   const own=/iphone|ipad|built-in|internal/i,tr=m.stream.getAudioTracks()[0];
   if(!own.test(tr.label)){const d=(await navigator.mediaDevices.enumerateDevices()).find(d=>d.kind==='audioinput'&&own.test(d.label));
    if(d){const old=m.stream;try{m.stream=await ask({deviceId:{exact:d.deviceId}});old.getTracks().forEach(t=>t.stop())}catch{}}}
+  if(mic!==m){m.stream.getTracks().forEach(t=>t.stop());return null}
+  if(switches||!live())rebuild();
+  c=m.c=E.c;
   if(!c.tapReady){const u=URL.createObjectURL(new Blob([TAP],{type:'text/javascript'}));await c.audioWorklet.addModule(u);c.tapReady=true}
   if(!live())await Promise.race([c.resume(),new Promise(r=>setTimeout(r,900))]);
  }catch(e){m.stream?.getTracks().forEach(t=>t.stop());
@@ -393,7 +410,7 @@ async function openMic(match){
  m.node=new AudioWorkletNode(c,'tap',{numberOfInputs:2,numberOfOutputs:1});
  m.src.connect(m.node,0,0);E.arp.connect(m.node,0,1);m.node.connect(c.destination); // its output is silent
  m.node.port.onmessage=({data:[a,b,t]})=>m.T.push(thin(a),t,thin(b));
- m.began=Date.now();return m}
+ m.began=Date.now();blocked=on&&!live();draw();return m}
 async function listen(){
  if(mic)return endMic();
  const m=await openMic(false);if(!m)return;
@@ -488,10 +505,15 @@ draw();showMic();idle();
 if ('serviceWorker' in navigator) {
   const installed = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
   const line = document.getElementById('offline');
+  // When an update has been saved, switch to it at once unless a pad is playing.
+  if (navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!document.querySelector('#rose.playing')) location.reload();
+    else line.textContent = 'An update is ready. Close the app and open it again to use it.';
+  });
   navigator.serviceWorker.register('sw.js').catch(() => { line.textContent = 'Could not save this app for offline use.'; });
   navigator.serviceWorker.ready.then(() => {
     line.textContent = 'Saved on this device, ready to use offline.' +
-      (installed ? '' : ' To keep it on your iPhone, tap Share in Safari, then Add to Home Screen.');
+      (installed ? '' : ' To keep it on your iPhone, tap Share in Safari, then Add to Home Screen.') + ' Version 5.';
   });
 }
 </script></body></html>
