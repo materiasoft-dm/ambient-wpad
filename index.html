@@ -37,7 +37,7 @@ svg text{font-family:Marcellus,Georgia,serif;fill:var(--ink);text-anchor:middle;
 [role=button]:focus-visible .edge,#hub:focus-visible circle{stroke:#fff;stroke-width:4}
 section{background:var(--panel);border-radius:20px;padding:20px;display:grid;gap:20px;align-content:start}
 fieldset{border:0;margin:0;padding:0}
-legend,label span{font-weight:600;padding:0}
+legend,label span,h3{font:600 16px/1.5 Figtree,system-ui,sans-serif;padding:0}h3{margin:16px 0 0}
 .seg{display:flex;margin-top:8px;background:var(--bg);border-radius:12px;padding:4px}
 .four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
 .seg label{flex:1;position:relative;text-align:center}
@@ -87,8 +87,8 @@ button:focus-visible,summary:focus-visible{outline:2px solid #fff;outline-offset
 <div id="sl-main"></div>
 <fieldset><legend>Chord</legend><div class="seg" id="chord"></div>
 <small>Open leaves out the third, so it sits under both major and minor songs.</small></fieldset>
-<fieldset><legend>Pluck arp</legend><div class="seg" id="arp"></div>
-<div id="arpmore"><div class="seg" id="speed" role="group" aria-label="Arp speed"></div><div id="sl-arp"></div></div></fieldset>
+<fieldset><legend>Pluck arp</legend><div class="seg four" id="arp"></div>
+<div id="arpmore"><h3>Arp sound</h3><div class="seg four" id="asound" role="group" aria-label="Arp sound"></div><h3>Arp speed</h3><div class="seg" id="speed" role="group" aria-label="Arp speed"></div><div id="sl-arp"></div></div></fieldset>
 <fieldset><legend>Song tempo</legend>
 <div id="tempo"><output id="bpm"><b id="dot"></b><span id="num">75</span> <i>BPM</i></output>
 <button type="button" id="less" aria-label="One BPM slower">−</button><button type="button" id="more" aria-label="One BPM faster">+</button><button type="button" id="half" aria-label="Half the tempo">½×</button><button type="button" id="twice" aria-label="Double the tempo">2×</button></div>
@@ -126,12 +126,26 @@ const SOUNDS={Warm:{wave:'sawtooth',det:6,cut:.55,gain:1},
  Deep:{wave:'triangle',det:5,cut:.5,gain:.75,oct:-12}};
 const WAVES={organ:[0,1,.6,.4,.42,0,.2,0,.22],glass:[0,1,0,0,.3,0,0,0,.12,0,0,0,.05]};
 const SLIDERS=[['vol','Volume',0,100,'%'],['move','Movement',0,100,'%'],['bright','Brightness',0,100,'%'],['low','Low end',0,100,'%'],['shim','Shimmer',0,100,'%'],['fade','Fade',1,12,' s'],['arpv','Arp volume',0,100,'%'],['arpb','Arp tone',0,100,'%'],['early','Play early',0,500,' ms']];
-const S={key:0,chord:'Open',sound:'Warm',vol:80,move:40,bright:45,low:50,shim:35,fade:4,timer:'Off',play:' ',up:'ArrowRight',down:'ArrowLeft',arp:'Off',speed:'1/8',arpv:55,arpb:50,early:40,bpm:75};
-const ARPS={Off:0,Up:1,Down:1,Bounce:1},SPEEDS={'1/8':.5,'1/16':.25,Dotted:.75}; // speeds in beats
+const S={key:0,chord:'Open',sound:'Warm',vol:80,move:40,bright:45,low:50,shim:35,fade:4,timer:'Off',play:' ',up:'ArrowRight',down:'ArrowLeft',arp:'Off',asound:'Pluck',speed:'1/8',arpv:55,arpb:50,early:40,bpm:75};
+const mod=(a,b)=>(a%b+b)%b;
+// Patterns: which of the n chord notes to play at step i
+const ARPS={Off:null,Up:(i,n)=>mod(i,n),Down:(i,n)=>n-1-mod(i,n),Bounce:(i,n)=>{const b=mod(i,2*n-2);return b<n?b:2*n-2-b},
+ Skip:(i,n)=>[0,2,1,3,2,4,3,1][mod(i,8)]%n,Anchor:(i,n)=>mod(i,2)?1+mod((i-1)/2,n-1):0,Pulse:(i,n)=>[0,2,1,2][mod(Math.floor(i/8),4)],
+ Random:(i,n)=>{const v=j=>Math.floor(mod(Math.sin(j*12.9898)*43758.5453,1)*n),k=v(i);return k===v(i-1)?(k+2)%n:k}};
+const SPEEDS={'1/4':1,'1/8':.5,Triplet:1/3,'1/16':.25,Dotted:.75}; // in beats
+// Arp sounds. parts: wave, pitch ratio, detune, level, fade-out time. cut: filter opening, snap: how much it closes after the attack
+const PLUCKS={Pluck:{gain:1,cut:1,snap:1,parts:[['sawtooth',1,-5,.5,.13],['sawtooth',1,6,.5,.13],['triangle',1,0,.8,.13]]},
+ Soft:{gain:.75,cut:.6,snap:.5,parts:[['triangle',1,-4,.8,.22],['sine',1,4,.7,.3]]},
+ Bell:{gain:.8,cut:4,snap:0,parts:[['sine',1,0,.8,.5],['sine',2.76,0,.3,.22],['sine',5.4,0,.12,.09]]},
+ Keys:{gain:.8,cut:3,snap:.2,parts:[['sine',1,-2,.9,.4],['sine',2,2,.22,.25],['sine',4,0,.14,.06]]},
+ Harp:{gain:.85,cut:2,snap:.8,parts:[['triangle',1,0,1,.35],['sawtooth',1,3,.25,.12],['sine',2,0,.2,.2]]},
+ Marimba:{gain:1.1,cut:4,snap:0,parts:[['sine',1,0,1,.14],['sine',3.93,0,.28,.035]]},
+ Square:{gain:1.5,cut:.9,snap:.8,parts:[['square',1,-6,.4,.12],['square',1,6,.4,.12]]},
+ Muted:{gain:1.4,cut:.7,snap:1,parts:[['sawtooth',1,-4,.7,.045],['triangle',1,3,.8,.06]]}};
 const TIMES={Off:0,'5 min':5,'15 min':15,'30 min':30,'1 hr':60};
 try{const o=JSON.parse(localStorage.getItem('wpad')||'{}');
  for(const k in S)if(typeof o[k]===typeof S[k])S[k]=o[k];
- if(!KEYS[S.key])S.key=0;if(!CHORDS[S.chord])S.chord='Open';if(!SOUNDS[S.sound])S.sound='Warm';if(!(S.timer in TIMES))S.timer='Off';if(!(S.arp in ARPS))S.arp='Off';if(!(S.speed in SPEEDS))S.speed='1/8';if(!(S.bpm>=30&&S.bpm<=240))S.bpm=75}catch{}
+ if(!KEYS[S.key])S.key=0;if(!CHORDS[S.chord])S.chord='Open';if(!SOUNDS[S.sound])S.sound='Warm';if(!(S.timer in TIMES))S.timer='Off';if(!(S.arp in ARPS))S.arp='Off';if(!(S.asound in PLUCKS))S.asound='Pluck';if(!(S.speed in SPEEDS))S.speed='1/8';if(!(S.bpm>=30&&S.bpm<=240))S.bpm=75}catch{}
 const save=()=>{try{localStorage.setItem('wpad',JSON.stringify(S))}catch{}};
 const hz=m=>440*2**((m-69)/12);
 const rootMidi=k=>k<7?48+k:36+k; // G2 up to F sharp 3, so every key sits in a similar range
@@ -161,13 +175,14 @@ function engine(c){
  E.arp=G(0);E.pluck=G(1);E.pluck.connect(h1);E.pluck.connect(echo);echo.connect(back).connect(echo);back.connect(h1);
  h1.connect(h2).connect(l1).connect(l2).connect(E.arp);E.arp.connect(E.master);E.arp.connect(send).connect(rev);
  apply(E,0);return E}
-function pluckNote(E,m,t,lvl,pan){
- const {c}=E,g=c.createGain(),f=c.createBiquadFilter(),p=c.createStereoPanner(),open=500*2**(S.arpb/100*2.8);
- f.type='lowpass';f.Q.value=3;f.frequency.setValueAtTime(open*2.4+hz(m),t);f.frequency.setTargetAtTime(open*.5+hz(m)*.6,t,.07);
- g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(lvl,t+.004);g.gain.setTargetAtTime(0,t+.01,.13);p.pan.value=pan;
- [['sawtooth',-5,.5],['sawtooth',6,.5],['triangle',0,.8]].forEach(([w,d,l],i)=>{const o=c.createOscillator(),v=c.createGain();o.type=w;o.frequency.value=hz(m);o.detune.value=d;v.gain.value=l;
-  o.connect(v).connect(f);o.start(t);o.stop(t+1);if(!i)o.onended=()=>p.disconnect()});
- f.connect(g).connect(p).connect(E.pluck)}
+function pluckNote(E,m,t,lvl,pan,snd=PLUCKS[S.asound]){
+ const {c}=E,f=c.createBiquadFilter(),p=c.createStereoPanner(),open=500*2**(S.arpb/100*2.8)*snd.cut,top=Math.min(9000,open*2.4+hz(m));
+ f.type='lowpass';f.Q.value=snd.snap*3;f.frequency.setValueAtTime(top,t);f.frequency.setTargetAtTime(top+(open*.5+hz(m)*.6-top)*snd.snap,t,.07);p.pan.value=pan;
+ const long=snd.parts.reduce((a,x)=>x[4]>a[4]?x:a);
+ snd.parts.forEach(x=>{const[w,ratio,det,l,fade]=x,o=c.createOscillator(),g=c.createGain();o.type=w;o.frequency.value=hz(m)*ratio;o.detune.value=det;
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(lvl*l*snd.gain,t+.004);g.gain.setTargetAtTime(0,t+.01,fade);
+  o.connect(g).connect(f);o.start(t);o.stop(t+.02+fade*7);if(x===long)o.onended=()=>p.disconnect()});
+ f.connect(p).connect(E.pluck)}
 function apply(E,tc=.08){
  const t=E.c.currentTime,set=(p,v)=>tc?p.setTargetAtTime(v,t,tc):(p.value=v);
  set(E.lp.frequency,260*2**(S.bright/100*4.2)*SOUNDS[S.sound].cut);
@@ -208,7 +223,7 @@ function swap(E){const old=E.pads.pop();if(old)endPad(E,old);E.pads.push(startPa
 function arm(E,m=TIMES[S.timer]){const g=E.cut.gain,t=E.c.currentTime;
  g.cancelScheduledValues(t);g.setTargetAtTime(1,t,.1);E.end=m?t+m*60:0;
  if(m)g.setTargetAtTime(0,E.end,S.fade/3)}
-window.wpad={get audio(){return E&&E.c.state},get E(){return E},get T(){return mic&&mic.T},notes:[],S,TIMES,arm,engine,swap,KEYS,CHORDS,SOUNDS,rootMidi,hz};
+window.wpad={ARPS,PLUCKS,get audio(){return E&&E.c.state},get E(){return E},get T(){return mic&&mic.T},notes:[],S,TIMES,arm,engine,swap,KEYS,CHORDS,SOUNDS,rootMidi,hz};
 
 /* ---------- Transport ---------- */
 let E=null,on=false,sleep=0,blocked=false,mic=null;
@@ -364,8 +379,7 @@ function arpTick(){
  if(pos<0||when()<now-.02||when()>now+ahead+2.5*grid.p||Math.abs(pos/st-Math.round(pos/st))>.01) // start, wake-up, new song or new speed
   pos=Math.ceil(((now+.03+S.early/1000-grid.at)/grid.p+grid.n)/st)*st;
  for(;when()<now+ahead;pos+=st){
-  const s=steps(),n=s.length,i=Math.round(pos/st),mod=(a,b)=>(a%b+b)%b,b=mod(i,2*n-2);
-  const k=S.arp==='Up'?mod(i,n):S.arp==='Down'?n-1-mod(i,n):b<n?b:2*n-2-b;
+  const s=steps(),n=s.length,i=Math.round(pos/st),k=ARPS[S.arp](i,n);
   const root=64+mod(rootMidi(S.key)-64,12),beat=Math.abs(pos-Math.round(pos))<.01;
   pluckNote(E,root+s[k],when(),beat?.5:.38,(k/(n-1)-.5)*.7);wpad.notes.push(when()+S.early/1000)}
  if(wpad.notes.length>400)wpad.notes.splice(0,200)}
@@ -436,7 +450,7 @@ async function matchDelay(){
  note('Playing a few notes to measure the delay…');
  const c=m.c,t0=c.currentTime+.5;
  E.arp.gain.setTargetAtTime(.4,c.currentTime,.02);
- [0,.41,1.13,1.5,2.31,2.84,3.77,4.12,4.95].forEach((t,i)=>pluckNote(E,72+[0,7,12,4,9,2,11,5,14][i],t0+t,.7,0)); // uneven gaps fit only one delay
+ [0,.41,1.13,1.5,2.31,2.84,3.77,4.12,4.95].forEach((t,i)=>pluckNote(E,72+[0,7,12,4,9,2,11,5,14][i],t0+t,.7,0,PLUCKS.Pluck)); // uneven gaps fit only one delay
  m.tick=setInterval(()=>{if(c.currentTime<t0+6.2&&Date.now()-m.began<12000)return;
   const leak=m.T.heard>5?m.T.echo(520):0,d=Math.round(m.T.delay*1000);endMic();if(E)apply(E);
   if(leak<.04)return note('The mic could not hear the notes. Turn the sound up and try again.');
@@ -462,8 +476,8 @@ $('petals').innerHTML=KEYS.map((k,i)=>{const a=i*30,r=a*Math.PI/180;
 <path class="shine" d="${petal}" fill="url(#sun)"/><path d="M-29,-109 L29,-109" class="edge" style="stroke-width:3"/><path class="edge" d="${petal}"/></g>
 <text x="${Math.sin(r)*150}" y="${-Math.cos(r)*150}" style="font-size:30px">${k}</text></g>`}).join('');
 const seg=(id,o)=>{$(id).innerHTML=Object.keys(o).map(n=>`<label><input type="radio" name="${id}" id="${id}-${n.replace(' ','')}" value="${n}" ${S[id]===n?'checked':''}><b>${n}</b></label>`).join('');
- $(id).addEventListener('change',e=>{S[id]=e.target.value;save();if(id==='timer'){if(on)arm(E)}else if(id==='arp'){$('arpmore').hidden=S.arp==='Off';if(S.arp==='Off'&&mic)endMic();if(!mic){note('');idle()}showMic()}else if(id!=='speed'){if(E)apply(E,.8);if(on)swap(E)}draw()})};
-seg('chord',CHORDS);seg('sound',SOUNDS);seg('timer',TIMES);seg('arp',ARPS);seg('speed',SPEEDS);$('arpmore').hidden=S.arp==='Off';
+ $(id).addEventListener('change',e=>{S[id]=e.target.value;save();if(id==='timer'){if(on)arm(E)}else if(id==='arp'){$('arpmore').hidden=S.arp==='Off';if(S.arp==='Off'&&mic)endMic();if(!mic){note('');idle()}showMic()}else if(id!=='speed'&&id!=='asound'){if(E)apply(E,.8);if(on)swap(E)}draw()})};
+seg('chord',CHORDS);seg('sound',SOUNDS);seg('timer',TIMES);seg('arp',ARPS);seg('asound',PLUCKS);seg('speed',SPEEDS);$('arpmore').hidden=S.arp==='Off';
 const rows=l=>l.map(([k,n,a,b,u])=>`<label class="row"><span>${n}</span><input type="range" id="${k}" min="${a}" max="${b}" value="${S[k]}"><output id="${k}-o">${S[k]}${u}</output></label>`).join('');
 $('sl-main').innerHTML=rows(SLIDERS.slice(0,2));$('sl-tone').innerHTML=rows(SLIDERS.slice(2,6));$('sl-arp').innerHTML=rows(SLIDERS.slice(6,8));$('sl-early').innerHTML=rows(SLIDERS.slice(8));
 for(const id of['sl-main','sl-tone','sl-arp','sl-early'])$(id).addEventListener('input',e=>{const k=e.target.id;S[k]=+e.target.value;$(k+'-o').textContent=S[k]+SLIDERS.find(s=>s[0]===k)[4];save();if(E)apply(E)});
@@ -479,7 +493,7 @@ $('binds').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
 document.addEventListener('keydown',e=>{
  if(learn){if(['Tab','Shift','Control','Alt','Meta'].includes(e.key))return;
   e.preventDefault();if(e.repeat)return;if(e.key!=='Escape'){const o=BINDS.find(([k])=>S[k]===e.key);if(o)S[o[0]]=S[learn];S[learn]=e.key;save()}
-  learn=null;binds();return}
+  learn=null;binds();document.activeElement?.blur();return}
  if(e.target.matches('input')||e.metaKey||e.ctrlKey||e.altKey)return;
  if((e.key===' '||e.key==='Enter')&&e.target.closest('button,summary,[role=button]')){
   const g=e.target.closest('.key');if(!g&&e.target.id!=='hub')return;
@@ -513,7 +527,7 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(() => { line.textContent = 'Could not save this app for offline use.'; });
   navigator.serviceWorker.ready.then(() => {
     line.textContent = 'Saved on this device, ready to use offline.' +
-      (installed ? '' : ' To keep it on your iPhone, tap Share in Safari, then Add to Home Screen.') + ' Version 5.';
+      (installed ? '' : ' To keep it on your iPhone, tap Share in Safari, then Add to Home Screen.') + ' Version 6.';
   });
 }
 </script></body></html>
