@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Ambient WPad</title>
-<meta name="claude:search" content="Ambient worship pad player. Tap one of twelve keys in a stained-glass rose window and a soft synth pad plays continuously, crossfading when the key changes. Has open, major and minor chords, eight ambient types (warm pad, strings, organ, choir, airy, glass, synth, deep), a pluck arpeggiator that listens to live music through the microphone and follows its beat, tap tempo, a stop timer, pedal support, and sliders for volume, brightness, low end, shimmer and fade. Also known as a drone, pad or worship pads app.">
+<meta name="claude:search" content="Ambient worship pad player. Tap one of twelve keys in a stained-glass rose window and a soft synth pad plays continuously, crossfading when the key changes. Has open, major and minor chords, sixteen ambient types (such as warm pad, strings, organ, choir, and layered pads that evolve over time), a pluck arpeggiator that listens to live music through the microphone and follows its beat, tap tempo, a stop timer, pedal support, and sliders for volume, brightness, low end, shimmer and fade. Also known as a drone, pad or worship pads app.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#1d0b13">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -39,6 +39,8 @@ section{background:var(--panel);border-radius:20px;padding:20px;display:grid;gap
 fieldset{border:0;margin:0;padding:0}
 legend,label span,h3{font:600 16px/1.5 Figtree,system-ui,sans-serif;padding:0}h3{margin:16px 0 0}
 .seg{display:flex;margin-top:8px;background:var(--bg);border-radius:12px;padding:4px}
+@media(max-width:480px){.four b{font-size:14px}}
+.four h3{grid-column:1/-1;margin:8px 0 0;padding-left:10px;font-size:14px;color:var(--soft)}
 .four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
 .seg label{flex:1;position:relative;text-align:center}
 .seg input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
@@ -123,7 +125,19 @@ const SOUNDS={Warm:{wave:'sawtooth',det:6,cut:.55,gain:1},
  Airy:{wave:'triangle',det:9,cut:1.6,gain:.8},
  Glass:{wave:'glass',det:4,cut:4,gain:.55},
  Synth:{wave:'square',det:8,cut:1,gain:.42},
- Deep:{wave:'triangle',det:5,cut:.5,gain:.75,oct:-12}};
+ Deep:{wave:'triangle',det:5,cut:.5,gain:.75,oct:-12},
+ // Layered pads: several sounds at once, each with its own notes and its own slow life.
+ // use: which chord notes, add: extra notes [semitones, level], voices: oscillators per note, wide: stereo spread,
+ // wait: seconds before it fades in, cycle: [seconds, start 0-1, depth] of its rise and fall,
+ // tone: [Hz, cents, seconds] of its own moving filter, wow: slow tape-like pitch drift in cents, air: breath noise at Hz
+ Cathedral:{cut:2.6,gain:1.15,layers:[{wave:'organ',det:3,gain:.42,use:[0,1,2]},{wave:'sawtooth',det:12,gain:1.5,vib:12,vowel:[[420,1],[900,.5],[2500,.12]],use:[0,1,2,3],wait:3,cycle:[23,0,.6],wide:1.4},{wave:'sine',det:5,gain:.8,oct:12,use:[2,3],voices:2,wait:7,cycle:[31,.5,.9]}]},
+ Cinematic:{cut:2.4,gain:1.3,layers:[{wave:'sawtooth',det:16,gain:.5,oct:-12,use:[0,1,2],voices:4,tone:[420,1300,27]},{wave:'sawtooth',det:14,gain:.42,vib:8,use:[2,3,4],wait:4,cycle:[19,.2,.85],tone:[1100,900,17],wide:1.8},{wave:'triangle',det:4,gain:.55,use:[0],voices:2}]},
+ Orchestra:{cut:2.8,gain:1.3,layers:[{wave:'sawtooth',det:15,gain:.42,vib:8,voices:4,use:[0,1,2,3],tone:[1300,700,21]},{wave:'sawtooth',det:5,gain:.5,voices:2,use:[0,1],tone:[380,900,13],cycle:[29,.6,.8]},{wave:'sawtooth',det:11,gain:1.3,vib:13,vowel:[[650,1],[1080,.6],[2650,.2]],use:[2,3],voices:2,wait:6,cycle:[37,.1,.9]}]},
+ Aurora:{cut:3.4,gain:1.25,layers:[{wave:'triangle',det:8,gain:.5,use:[0,1,2]},{wave:'glass',det:6,gain:.42,oct:12,use:[0,1,2],add:[[14,.3]],voices:2,cycle:[17,0,1],wide:2},{wave:'sawtooth',det:10,gain:.34,oct:12,use:[1,2],voices:2,tone:[700,2200,11],cycle:[25,.5,.8],wide:2},{air:2600,gain:.5,cycle:[13,.3,1]}]},
+ Tides:{cut:2.4,gain:1,layers:[{wave:'sawtooth',det:9,gain:.6,tone:[500,700,20],cycle:[30,.25,1]},{wave:'sawtooth',det:12,gain:1.9,vib:12,vowel:[[520,1],[980,.6],[2600,.18]],use:[0,1,2,3],voices:2,cycle:[30,.92,1]},{wave:'glass',det:5,gain:.62,use:[0,1,2,3],voices:2,cycle:[30,.58,1],wide:1.6},{wave:'sine',det:3,gain:.6,use:[0,1],voices:2}]},
+ Dream:{cut:1.3,gain:0.9,layers:[{wave:'triangle',det:7,gain:.75,wow:9,add:[[14,.3]],use:[0,1,2,3]},{wave:'square',det:10,gain:.2,wow:12,oct:12,use:[0,1],voices:2,tone:[600,1500,16],cycle:[21,.4,.8],wide:1.8},{air:900,gain:.45,cycle:[9,0,.8]}]},
+ Halo:{cut:3.4,gain:1.4,layers:[{wave:'sawtooth',det:12,gain:1.5,vib:13,vowel:[[480,1,260,14],[1000,.6,320,19],[2700,.2,200,23]],use:[0,1,2,3]},{wave:'sawtooth',det:9,gain:.9,oct:12,vib:10,vowel:[[620,1,200,17],[1250,.5,300,11]],use:[0,1,2],voices:2,wait:5,cycle:[27,.3,.8],wide:2},{air:1900,gain:.4,cycle:[15,.5,.9]}]},
+ Bloom:{cut:2.8,gain:0.95,layers:[{wave:'triangle',det:5,gain:.7,use:[0,1]},{wave:'sawtooth',det:10,gain:.5,use:[1,2],wait:5,tone:[600,1200,18]},{wave:'sawtooth',det:12,gain:.36,oct:12,use:[1,2],voices:2,vib:6,wait:11,tone:[1100,1100,14],cycle:[33,0,.6],wide:1.8},{wave:'glass',det:5,gain:.4,oct:24,use:[0,1],voices:2,wait:18,cycle:[22,.2,.8],wide:2}]}};
 const WAVES={organ:[0,1,.6,.4,.42,0,.2,0,.22],glass:[0,1,0,0,.3,0,0,0,.12,0,0,0,.05]};
 const SLIDERS=[['vol','Volume',0,100,'%'],['move','Movement',0,100,'%'],['bright','Brightness',0,100,'%'],['low','Low end',0,100,'%'],['shim','Shimmer',0,100,'%'],['fade','Fade',1,12,' s'],['arpv','Arp volume',0,100,'%'],['arpb','Arp tone',0,100,'%'],['early','Play early',0,500,' ms']];
 const S={key:0,chord:'Open',sound:'Warm',vol:80,move:40,bright:45,low:50,shim:35,fade:4,timer:'Off',play:' ',up:'ArrowRight',down:'ArrowLeft',arp:'Off',asound:'Pluck',speed:'1/8',arpv:55,arpb:50,early:40,bpm:75};
@@ -166,8 +180,11 @@ function engine(c){
  hp.type='highpass';hp.frequency.value=110;rev.buffer=impulse(c);
  E.body.connect(lp).connect(mix);E.shim.connect(mix);
  mix.connect(dry);mix.connect(hp).connect(rev).connect(wet);
+ // the very loudest peaks are rounded off instead of cracking
+ const half=G(.5),soft=c.createWaveShaper();soft.curve=Float32Array.from({length:4097},(_,i)=>{const x=(i/2048-1)*2,a=Math.abs(x);return a<.7?x:Math.sign(x)*(.7+.28*Math.tanh((a-.7)/.28))});
  const comp=c.createDynamicsCompressor();comp.threshold.value=-16;comp.ratio.value=3;comp.attack.value=.05;comp.release.value=.6;
- dry.connect(comp);wet.connect(comp);E.sub.connect(comp);comp.connect(E.master).connect(E.cut).connect(c.destination);
+ dry.connect(comp);wet.connect(comp);E.sub.connect(comp);comp.connect(E.master).connect(E.cut).connect(half).connect(soft).connect(c.destination);
+ const nb=E.noise=c.createBuffer(1,c.sampleRate*7,c.sampleRate),nd=nb.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;
  E.waves={};for(const w in WAVES)E.waves[w]=c.createPeriodicWave(new Float32Array(WAVES[w].length),new Float32Array(WAVES[w]));
  // Arp: kept between about 300 Hz and 4 kHz, so the beat tracker can tell it from the band
  const two=(type,f)=>[.54,1.31].map(q=>{const b=c.createBiquadFilter();b.type=type;b.frequency.value=f;b.Q.value=20*Math.log10(q);return b});
@@ -189,36 +206,46 @@ function apply(E,tc=.08){
  [E,...E.pads].forEach(x=>x.moves.forEach(([p,f])=>set(p,f(S.move/100)))); // Movement: how far and how fast everything drifts
  set(E.sub.gain,(S.low/100)**1.5*.5);set(E.shim.gain,(S.shim/100)**1.5*.5);
  set(E.master.gain,(S.vol/100)**2*1.5);set(E.arp.gain,(S.arpv/100)**1.6*.5)}
-function startPad(E){
- const {c}=E,t=c.currentTime,snd=SOUNDS[S.sound],root=rootMidi(S.key),oscs=[],outs=[],moves=[];
- const env=bus=>{const g=c.createGain();g.gain.value=0;g.connect(bus);outs.push(g);return g};
+function startPad(E,settled){
+ const {c}=E,t=c.currentTime,snd=SOUNDS[S.sound],root=rootMidi(S.key),oscs=[],outs=[],moves=[],tc=S.fade/3;
+ const G=v=>{const g=c.createGain();g.gain.value=v;return g};
+ const env=(bus,wait=0)=>{const g=G(0);g.connect(bus);outs.push(g);g.gain.setTargetAtTime(1,t+wait,wait?Math.max(tc,2):tc);return g};
  const osc=(f,type,det,to)=>{const o=c.createOscillator();E.waves[type]?o.setPeriodicWave(E.waves[type]):o.type=type;
   o.frequency.value=f;o.detune.value=det;o.connect(to);o.start();oscs.push(o);return o};
- const note=(m,lvl,type,dets,bus,i,vib)=>{
-  const g=c.createGain(),p=c.createStereoPanner(),l=c.createOscillator(),d=c.createGain();
-  g.gain.value=lvl;p.pan.value=(i%2?1:-1)*Math.min(.6,i*.17);
+ // a slow wave that can start anywhere in its cycle; its speed and depth follow the Movement slider
+ const drift=(rate,depth,to,at=0)=>{const l=c.createOscillator(),d=G(0),a=2*Math.PI*at;
+  if(at)l.setPeriodicWave(c.createPeriodicWave(new Float32Array([0,Math.sin(a)]),new Float32Array([0,Math.cos(a)]),{disableNormalization:true}));
+  for(const v of[[l.frequency,m=>rate*(.6+2.5*m*m)],[d.gain,depth]]){v[0].value=v[1](S.move/100);moves.push(v)}
+  l.connect(d).connect(to);l.start();oscs.push(l)};
+ const note=(m,lvl,type,dets,bus,i,o={})=>{
+  const g=G(lvl),p=c.createStereoPanner(),made=dets.map(x=>osc(hz(m),type,x,g));
+  p.pan.value=(i%2?1:-1)*Math.min(.6*(o.wide||1),i*.17*(o.wide||1),.9);
   // each note swells at its own slow rate, so the pad never audibly repeats
-  const l2=c.createOscillator(),d2=c.createGain();l.connect(d).connect(g.gain);l2.connect(d2).connect(p.pan);
-  for(const v of[[l.frequency,m=>(.031+.0137*i)*(.6+2.5*m*m)],[d.gain,m=>lvl*m*(i?.95:.3)],[l2.frequency,m=>(.023+.011*i)*(.6+2.5*m*m)],[d2.gain,m=>i?.55*m:0]]){v[0].value=v[1](S.move/100);moves.push(v)}
-  l.start();l2.start();oscs.push(l,l2);
-  const made=dets.map(x=>osc(hz(m),type,x,g));
-  if(vib){const v=c.createOscillator(),w=c.createGain();v.frequency.value=4.7+.23*i;w.gain.value=vib;v.connect(w);made.forEach(o=>w.connect(o.detune));v.start();oscs.push(v)}
+  drift(.031+.0137*i,m=>lvl*m*(i?.95:.3),g.gain);if(i)drift(.023+.011*i,m=>.55*m,p.pan);
+  for(const[rate,cents]of[[4.7+.23*i,o.vib],[.11+.017*i,o.wow]])if(cents){const v=c.createOscillator(),w=G(cents);v.frequency.value=rate;v.connect(w);made.forEach(x=>w.connect(x.detune));v.start();oscs.push(v)}
   g.connect(p).connect(bus)};
- let to=E.body;
- if(snd.vowel){to=c.createGain();snd.vowel.forEach(([f,l])=>{const b=c.createBiquadFilter(),g=c.createGain();
-  b.type='bandpass';b.frequency.value=f;b.Q.value=4;g.gain.value=l;to.connect(b).connect(g).connect(E.body)})}
- const body=env(to),sub=env(E.sub),shim=env(E.shim);
- CHORDS[S.chord].forEach(([n,l],i)=>note(root+n+(snd.oct||0),l*.085*snd.gain,snd.wave,[-snd.det,0,snd.det*.8],body,i,snd.vib));
+ const spread=(det,n)=>n?Array.from({length:n},(_,i)=>det*(2*i/(n-1)-1)*(i%2?.93:1)):[-det,0,det*.8];
+ for(const L of snd.layers||[snd]){
+  let to=E.body;const lvl=.085*L.gain*(snd.layers?snd.gain:1);
+  if(L.cycle){const[sec,at,deep]=L.cycle,g=G(1);g.connect(to);to=g;moves.push([g.gain,m=>1-deep*Math.min(1,.5+m)/2]);g.gain.value=1-deep*Math.min(1,.5+S.move/100)/2;
+   drift(1/sec,m=>deep*Math.min(1,.5+m)/2,g.gain,at||1)}
+  if(L.tone){const[f,cents,sec]=L.tone,b=c.createBiquadFilter();b.type='lowpass';b.Q.value=2;b.frequency.value=f*1.6;drift(1/sec,m=>cents*Math.min(1,.4+m),b.detune);b.connect(to);to=b}
+  if(L.vowel){const v=G(1);L.vowel.forEach(([f,l,move,sec])=>{const b=c.createBiquadFilter(),g=G(l);
+   b.type='bandpass';b.frequency.value=f;b.Q.value=4;if(move)drift(1/sec,m=>move*Math.min(1,.4+m),b.frequency);v.connect(b).connect(g).connect(to)});to=v}
+  const bus=env(to,settled?0:L.wait); // on a key change every layer moves at once
+  if(L.air){const n=c.createBufferSource(),b=c.createBiquadFilter(),g=G(lvl);n.buffer=E.noise;n.loop=true;b.type='bandpass';b.frequency.value=L.air;b.Q.value=.8;n.connect(b).connect(g).connect(bus);n.start();oscs.push(n);continue}
+  const chord=CHORDS[S.chord],picked=L.use?L.use.map(i=>[i,...chord[Math.min(i,chord.length-1)]]):chord.map((x,i)=>[i,...x]);
+  for(const[i,n,l]of[...picked,...(L.add||[]).map((x,j)=>[chord.length+j,...x])])note(root+n+(L.oct||0),l*lvl,L.wave,spread(L.det,L.voices),bus,i,L)}
+ const sub=env(E.sub),shim=env(E.shim);
  note(root-12,.42,'sine',[0],sub,0);
  [[24,.13],[31,.1],[36,.08]].forEach(([n,l],i)=>note(root+n,l,'sine',[-7,7],shim,i+3));
- const tc=S.fade/3;outs.forEach(g=>g.gain.setTargetAtTime(1,t,tc));
- return{oscs,outs,moves}}
+ return{oscs,outs,moves,sound:S.sound}}
 function endPad(E,p){
  const t=E.c.currentTime,tc=S.fade/3;
- p.outs.forEach(g=>g.gain.setTargetAtTime(0,t,tc));
+ p.outs.forEach(g=>{g.gain.cancelScheduledValues(t+.001);g.gain.setTargetAtTime(0,t+.001,tc)}); // a layer still waiting to come in must not
  p.oscs.forEach(o=>o.stop(t+tc*8));
  p.oscs[0].onended=()=>p.outs.forEach(g=>g.disconnect())}
-function swap(E){const old=E.pads.pop();if(old)endPad(E,old);E.pads.push(startPad(E))}
+function swap(E){const old=E.pads.pop();if(old)endPad(E,old);E.pads.push(startPad(E,old&&old.sound===S.sound))}
 // The timer runs on the audio clock: the fade-out is scheduled ahead, so it still happens with the screen locked.
 function arm(E,m=TIMES[S.timer]){const g=E.cut.gain,t=E.c.currentTime;
  g.cancelScheduledValues(t);g.setTargetAtTime(1,t,.1);E.end=m?t+m*60:0;
@@ -475,7 +502,7 @@ $('petals').innerHTML=KEYS.map((k,i)=>{const a=i*30,r=a*Math.PI/180;
 <path class="glass" d="M-29,-109 L29,-109 L41,-150 C48,-180 22,-199 0,-199 C-22,-199 -48,-180 -41,-150Z" fill="#fff" fill-opacity=".13"/>
 <path class="shine" d="${petal}" fill="url(#sun)"/><path d="M-29,-109 L29,-109" class="edge" style="stroke-width:3"/><path class="edge" d="${petal}"/></g>
 <text x="${Math.sin(r)*150}" y="${-Math.cos(r)*150}" style="font-size:30px">${k}</text></g>`}).join('');
-const seg=(id,o)=>{$(id).innerHTML=Object.keys(o).map(n=>`<label><input type="radio" name="${id}" id="${id}-${n.replace(' ','')}" value="${n}" ${S[id]===n?'checked':''}><b>${n}</b></label>`).join('');
+const seg=(id,o)=>{$(id).innerHTML=Object.keys(o).map(n=>(n==='Cathedral'?'<h3>Layered</h3>':'')+`<label><input type="radio" name="${id}" id="${id}-${n.replace(' ','')}" value="${n}" ${S[id]===n?'checked':''}><b>${n}</b></label>`).join('');
  $(id).addEventListener('change',e=>{S[id]=e.target.value;save();if(id==='timer'){if(on)arm(E)}else if(id==='arp'){$('arpmore').hidden=S.arp==='Off';if(S.arp==='Off'&&mic)endMic();if(!mic){note('');idle()}showMic()}else if(id!=='speed'&&id!=='asound'){if(E)apply(E,.8);if(on)swap(E)}draw()})};
 seg('chord',CHORDS);seg('sound',SOUNDS);seg('timer',TIMES);seg('arp',ARPS);seg('asound',PLUCKS);seg('speed',SPEEDS);$('arpmore').hidden=S.arp==='Off';
 const rows=l=>l.map(([k,n,a,b,u])=>`<label class="row"><span>${n}</span><input type="range" id="${k}" min="${a}" max="${b}" value="${S[k]}"><output id="${k}-o">${S[k]}${u}</output></label>`).join('');
@@ -527,7 +554,7 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(() => { line.textContent = 'Could not save this app for offline use.'; });
   navigator.serviceWorker.ready.then(() => {
     line.textContent = 'Saved on this device, ready to use offline.' +
-      (installed ? '' : ' To keep it on your iPhone, tap Share in Safari, then Add to Home Screen.') + ' Version 6.';
+      (installed ? '' : ' To keep it on your iPhone, tap Share in Safari, then Add to Home Screen.') + ' Version 7.';
   });
 }
 </script></body></html>
